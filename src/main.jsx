@@ -298,7 +298,7 @@ function App() {
             <select className="game-input" value={lieIndex} onChange={e => setLieIndex(e.target.value)}><option value="0">Påstand 1</option><option value="1">Påstand 2</option><option value="2">Påstand 3</option></select>
           </label>
           <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
-          {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control statement-choice" key={i} onClick={() => submitGuess(i)} disabled={revealedStatementIndex !== null}>{i + 1}. {s}{revealedStatementIndex === i ? (Number(theirStatements.lieIndex) === i ? " — Dette er løgnen!" : " — Dette er sant!") : ""}</button>)}</div>}
+          {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control statement-choice" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}{revealedStatementIndex === i ? (Number(theirStatements.lieIndex) === i ? " — Dette er løgnen!" : " — Dette er sant!") : ""}</button>)}</div>}
           {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}. {Number(theirStatements.guess) === Number(lieIndex) ? "Riktig gjettet!" : "Ikke helt – prøv igjen!"}</p>}
           {revealedStatementIndex !== null && <p className="answer-feedback">{Number(theirStatements.lieIndex) === revealedStatementIndex ? "Riktig! Du fant løgnen." : "Ikke helt – dette var en sann påstand."}</p>}
         </div>}
