@@ -26,6 +26,7 @@ function App() {
   const [theirMove, setTheirMove] = useState("");
   const [truthText, setTruthText] = useState("");
   const [lieText, setLieText] = useState("");
+  const [thirdText, setThirdText] = useState("");
   const [guess, setGuess] = useState("");
   const [theirStatements, setTheirStatements] = useState(null);
   const [board, setBoard] = useState(Array(9).fill(""));
@@ -105,7 +106,7 @@ function App() {
   useEffect(() => () => { stopLocal(); closePeer(); }, []);
 
   function resetGames() {
-    setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setGuess("");
+    setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setThirdText(""); setGuess("");
     setTheirStatements(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
     setGameNotice("Velg et spill og spill sammen.");
   }
@@ -187,8 +188,8 @@ function App() {
     sendGame("stein", { move });
   }
   function submitStatements() {
-    if (!truthText.trim() || !lieText.trim()) return;
-    const statements = [truthText.trim(), lieText.trim()];
+    if (!truthText.trim() || !lieText.trim() || !thirdText.trim()) return;
+    const statements = [truthText.trim(), lieText.trim(), thirdText.trim()];
     sendGame("to-sannheter", { statements });
     setGameNotice("Påstandene er sendt. Be den andre gjette hvilken som er løgn.");
   }
@@ -282,9 +283,10 @@ function App() {
           {myMove && theirMove && <b>{winner(myMove, theirMove)}</b>}
         </div>}
         {activeGame === "to-sannheter" && <div className="game-content">
-          <p>Skriv to påstander om deg selv. Den andre skal gjette hvilken som er løgn.</p>
+          <p>Skriv tre påstander om deg selv: to sanne og én løgn. Den andre skal gjette løgnen.</p>
           <input className="game-input" value={truthText} onChange={e => setTruthText(e.target.value)} placeholder="Påstand 1" maxLength={160} />
           <input className="game-input" value={lieText} onChange={e => setLieText(e.target.value)} placeholder="Påstand 2" maxLength={160} />
+          <input className="game-input" value={thirdText} onChange={e => setThirdText(e.target.value)} placeholder="Påstand 3" maxLength={160} />
           <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
           {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}</button>)}</div>}
           {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}.</p>}
