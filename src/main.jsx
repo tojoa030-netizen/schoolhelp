@@ -31,6 +31,7 @@ function App() {
   const [guess, setGuess] = useState("");
   const [theirStatements, setTheirStatements] = useState(null);
   const [revealedStatementIndex, setRevealedStatementIndex] = useState(null);
+  const [opponentGuess, setOpponentGuess] = useState(null);
   const [board, setBoard] = useState(Array(9).fill(""));
   const [myMark, setMyMark] = useState("X");
   const [turn, setTurn] = useState("X");
@@ -87,8 +88,8 @@ function App() {
         if (action.notice) setGameNotice(action.notice);
       }
       if (game === "to-sannheter") {
-        if (action.statements) { setTheirStatements(action); setRevealedStatementIndex(null); setGuess(""); }
-        else setTheirStatements(prev => ({ ...(prev || {}), ...action }));
+        if (action.statements) { setTheirStatements(action); setRevealedStatementIndex(null); setGuess(""); setOpponentGuess(null); }
+        if (action.guess !== undefined) setOpponentGuess(Number(action.guess));
       }
     };
     socket.on("waiting", onWaiting);
@@ -112,7 +113,7 @@ function App() {
 
   function resetGames() {
     setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setThirdText(""); setLieIndex("2"); setGuess("");
-    setTheirStatements(null); setRevealedStatementIndex(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
+    setTheirStatements(null); setRevealedStatementIndex(null); setOpponentGuess(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
     setGameNotice("Velg et spill og spill sammen.");
   }
   async function getMedia() {
@@ -299,7 +300,7 @@ function App() {
           </label>
           <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
           {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control statement-choice" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}{revealedStatementIndex === i ? (Number(theirStatements.lieIndex) === i ? " — Dette er løgnen!" : " — Dette er sant!") : ""}</button>)}</div>}
-          {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}. {Number(theirStatements.guess) === Number(lieIndex) ? "Riktig gjettet!" : "Ikke helt – prøv igjen!"}</p>}
+          {opponentGuess !== null && <p className="answer-feedback">Den andre valgte påstand {opponentGuess + 1}. {opponentGuess === Number(lieIndex) ? "Riktig – de fant løgnen!" : "Feil – det var en sann påstand. Løgnen var påstand " + (Number(lieIndex) + 1) + "."}</p>}
           {revealedStatementIndex !== null && <p className="answer-feedback">{Number(theirStatements.lieIndex) === revealedStatementIndex ? "Riktig! Du fant løgnen." : "Ikke helt – dette var en sann påstand."}</p>}
         </div>}
         {activeGame === "tre" && <div className="game-content">
