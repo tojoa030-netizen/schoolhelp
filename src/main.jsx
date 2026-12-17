@@ -5,6 +5,11 @@ import "./style.css";
 
 const socket = io({ autoConnect: true });
 const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+const choices = ["Stein", "Saks", "Papir"];
+const winner = (a, b) => a === b ? "Uavgjort!" : (
+  (a === "Stein" && b === "Saks") || (a === "Saks" && b === "Papir") || (a === "Papir" && b === "Stein")
+    ? "Du vant!" : "Den andre vant!"
+);
 
 function App() {
   const [adult, setAdult] = useState(false);
@@ -14,6 +19,19 @@ function App() {
   const [micOn, setMicOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [activeGame, setActiveGame] = useState("stein");
+  const [myMove, setMyMove] = useState("");
+  const [theirMove, setTheirMove] = useState("");
+  const [truthText, setTruthText] = useState("");
+  const [lieText, setLieText] = useState("");
+  const [guess, setGuess] = useState("");
+  const [theirStatements, setTheirStatements] = useState(null);
+  const [board, setBoard] = useState(Array(9).fill(""));
+  const [myMark, setMyMark] = useState("X");
+  const [turn, setTurn] = useState("X");
+  const [gameNotice, setGameNotice] = useState("Velg et spill og spill sammen.");
   const localVideo = useRef(null);
   const remoteVideo = useRef(null);
   const localStream = useRef(null);
@@ -24,6 +42,7 @@ function App() {
     const onWaiting = () => { setSearching(true); setMatched(false); setStatus("Leter etter en ledig person …"); };
     const onMatched = async ({ initiator }) => {
       setSearching(false); setMatched(true); setStatus("Fant en person! Kobler til video …");
+      setChatMessages([]); resetGames();
       try {
         const pc = await ensurePeer();
         if (initiator) {
@@ -55,22 +74,41 @@ function App() {
     const onPeerLeft = () => {
       closePeer(); setMatched(false); setSearching(false); setStatus("Den andre personen har forlatt samtalen.");
     };
+    const onChat = item => setChatMessages(prev => [...prev, { ...item, own: false }].slice(-100));
+    const onGame = ({ game, action }) => {
+      if (game === "stein") setTheirMove(action.move || "");
+      if (game === "tre") {
+        if (Array.isArray(action.board) && action.board.length === 9) setBoard(action.board);
+        if (action.turn) setTurn(action.turn);
+        if (action.myMark) setMyMark(action.myMark === "X" ? "O" : "X");
+        if (action.notice) setGameNotice(action.notice);
+      }
+      if (game === "to-sannheter") setTheirStatements(action);
+    };
     socket.on("waiting", onWaiting);
     socket.on("matched", onMatched);
     socket.on("signal", onSignal);
     socket.on("peer-left", onPeerLeft);
+    socket.on("chat-message", onChat);
+    socket.on("game-action", onGame);
     socket.on("search-cancelled", () => { setSearching(false); setStatus("Søket er stoppet."); });
     socket.on("report-received", () => setStatus("Rapporten er sendt til serverloggen. Den er ikke automatisk vurdert av moderator."));
     socket.on("reported-and-disconnected", () => setStatus("Du ble koblet fra etter en rapport."));
     return () => {
       socket.off("waiting", onWaiting); socket.off("matched", onMatched);
       socket.off("signal", onSignal); socket.off("peer-left", onPeerLeft);
+      socket.off("chat-message", onChat); socket.off("game-action", onGame);
       socket.off("search-cancelled"); socket.off("report-received"); socket.off("reported-and-disconnected");
     };
   }, []);
 
   useEffect(() => () => { stopLocal(); closePeer(); }, []);
 
+  function resetGames() {
+    setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setGuess("");
+    setTheirStatements(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
+    setGameNotice("Velg et spill og spill sammen.");
+  }
   async function getMedia() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Kamera krever en sikker HTTPS-tilkobling.");
     if (!localStream.current) {
@@ -135,6 +173,43 @@ function App() {
     socket.emit("report-peer", { reason });
     setReportOpen(false); closePeer(); setMatched(false); setStatus("Rapport sendt til serverloggen. Personen er koblet fra.");
   }
+  function sendChat(e) {
+    e.preventDefault();
+    const message = chatInput.trim().slice(0, 500);
+    if (!message || !matched) return;
+    setChatMessages(prev => [...prev, { message, at: Date.now(), own: true }].slice(-100));
+    socket.emit("chat-message", { message });
+    setChatInput("");
+  }
+  function sendGame(game, action) { socket.emit("game-action", { game, action }); }
+  function playMove(move) {
+    setMyMove(move);
+    sendGame("stein", { move });
+  }
+  function submitStatements() {
+    if (!truthText.trim() || !lieText.trim()) return;
+    const statements = [truthText.trim(), lieText.trim()];
+    sendGame("to-sannheter", { statements });
+    setGameNotice("Påstandene er sendt. Be den andre gjette hvilken som er løgn.");
+  }
+  function submitGuess(index) {
+    setGuess(String(index));
+    sendGame("to-sannheter", { guess: index });
+  }
+  function playCell(index) {
+    if (board[index] || winnerMark(board) || turn !== myMark) return;
+    const nextBoard = [...board]; nextBoard[index] = myMark;
+    const nextTurn = myMark === "X" ? "O" : "X";
+    setBoard(nextBoard); setTurn(nextTurn);
+    const notice = winnerMark(nextBoard) ? (winnerMark(nextBoard) === myMark ? "Du vant tre på rad!" : "Den andre vant tre på rad!") : nextBoard.every(Boolean) ? "Uavgjort!" : "Venter på den andre …";
+    setGameNotice(notice);
+    sendGame("tre", { board: nextBoard, turn: nextTurn, myMark, notice });
+  }
+  function resetTicTacToe() {
+    const fresh = Array(9).fill("");
+    setBoard(fresh); setMyMark("X"); setTurn("X"); setGameNotice("Nytt spill. Du er X.");
+    sendGame("tre", { board: fresh, turn: "X", myMark: "X", notice: "Nytt spill startet." });
+  }
 
   return <main className="app">
     <header className="topbar">
@@ -180,10 +255,57 @@ function App() {
       </div>}
       <div className="status"><span className="status-dot" />{status}</div>
     </section>
+
+    {matched && <section className="social-grid">
+      <div className="social-card chat-card">
+        <h2>Chat</h2>
+        <div className="chat-log">
+          {chatMessages.length === 0 && <p className="muted">Skriv en melding for å starte chatten.</p>}
+          {chatMessages.map((m, i) => <div className={m.own ? "chat-bubble own" : "chat-bubble"} key={i}><span>{m.own ? "Deg" : "Den andre"}</span>{m.message}</div>)}
+        </div>
+        <form className="chat-form" onSubmit={sendChat}>
+          <input value={chatInput} onChange={e => setChatInput(e.target.value)} maxLength={500} placeholder="Skriv en melding …" />
+          <button className="secondary" type="submit">Send</button>
+        </form>
+      </div>
+      <div className="social-card games-card">
+        <h2>Spill sammen</h2>
+        <div className="game-tabs">
+          <button className={activeGame === "stein" ? "game-tab selected" : "game-tab"} onClick={() => setActiveGame("stein")}>Stein, saks, papir</button>
+          <button className={activeGame === "to-sannheter" ? "game-tab selected" : "game-tab"} onClick={() => setActiveGame("to-sannheter")}>To sannheter og én løgn</button>
+          <button className={activeGame === "tre" ? "game-tab selected" : "game-tab"} onClick={() => setActiveGame("tre")}>Tre på rad</button>
+        </div>
+        {activeGame === "stein" && <div className="game-content">
+          <p>Velg stein, saks eller papir samtidig.</p>
+          <div className="move-buttons">{choices.map(c => <button className="control" key={c} onClick={() => playMove(c)}>{c}</button>)}</div>
+          <p className="game-result">Ditt valg: {myMove || "–"} · Den andre: {theirMove || "–"}</p>
+          {myMove && theirMove && <b>{winner(myMove, theirMove)}</b>}
+        </div>}
+        {activeGame === "to-sannheter" && <div className="game-content">
+          <p>Skriv to påstander om deg selv. Den andre skal gjette hvilken som er løgn.</p>
+          <input className="game-input" value={truthText} onChange={e => setTruthText(e.target.value)} placeholder="Påstand 1" maxLength={160} />
+          <input className="game-input" value={lieText} onChange={e => setLieText(e.target.value)} placeholder="Påstand 2" maxLength={160} />
+          <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
+          {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}</button>)}</div>}
+          {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}.</p>}
+          {guess !== "" && <p>Du gjettet påstand {Number(guess) + 1}.</p>}
+        </div>}
+        {activeGame === "tre" && <div className="game-content">
+          <p>{gameNotice} Du er {myMark}.</p>
+          <div className="tic-grid">{board.map((cell, i) => <button key={i} className="tic-cell" onClick={() => playCell(i)} disabled={!!cell || !!winnerMark(board) || turn !== myMark}>{cell}</button>)}</div>
+          <button className="control" onClick={resetTicTacToe}>Start på nytt</button>
+        </div>}
+      </div>
+    </section>}
     <footer>
       <div><b>Venn</b> · Tilfeldig videochat</div>
       <p>18+ bekreftes med egen erklæring, ikke ID-kontroll. Rapporter blir bare skrevet til serverloggen og ikke vurdert automatisk av moderator. Ikke del personlig informasjon.</p>
     </footer>
   </main>;
+}
+function winnerMark(board) {
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const [a,b,c] of lines) if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+  return "";
 }
 createRoot(document.getElementById("root")).render(<App />);
