@@ -223,6 +223,7 @@ function App() {
       <h1>Møt nye mennesker.</h1>
       <p>Du kobles automatisk til en annen person som er pålogget.</p>
     </section>
+    <section className="video-social-layout">
     <section className="videos">
       <div className="video-card remote">
         <video ref={remoteVideo} autoPlay playsInline />
@@ -235,29 +236,6 @@ function App() {
         <span className="video-label">DEG</span>
       </div>
     </section>
-    <section className="panel">
-      <div className="panel-head"><div><h2>{matched ? "Du er i en samtale" : searching ? "Søker etter en person" : "Klar for å møte noen?"}</h2><p>{matched ? "Trykk Neste for å møte noen andre." : "Tilfeldig matching med andre påloggede brukere."}</p></div><span className="lock">18+</span></div>
-      <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c4c8d8",marginBottom:15,lineHeight:1.5}}>
-        <input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
-        Jeg bekrefter at jeg er 18 år eller eldre.
-      </label>
-      {!matched && !searching && <button className="primary" onClick={start}>Start videochat</button>}
-      {searching && <button className="primary" onClick={stop}>Stopp søk</button>}
-      {matched && <div className="controls">
-        <button className={micOn ? "control" : "control off"} onClick={toggleMic}>{micOn ? "Mikrofon på" : "Mikrofon av"}</button>
-        <button className={cameraOn ? "control" : "control off"} onClick={toggleCamera}>{cameraOn ? "Kamera på" : "Kamera av"}</button>
-        <button className="control" onClick={next}>Neste person</button>
-        <button className="control end" onClick={stop}>Avslutt</button>
-        <button className="control end" onClick={() => setReportOpen(v => !v)}>Rapporter</button>
-      </div>}
-      {reportOpen && <div className="controls">
-        <button className="control end" onClick={() => report("Upassende oppførsel")}>Upassende oppførsel</button>
-        <button className="control end" onClick={() => report("Trakassering")}>Trakassering</button>
-        <button className="control end" onClick={() => report("Annet")}>Annet</button>
-      </div>}
-      <div className="status"><span className="status-dot" />{status}</div>
-    </section>
-
     {matched && <section className="social-grid">
       <div className="social-card chat-card">
         <h2>Chat</h2>
@@ -303,6 +281,30 @@ function App() {
         </div>}
       </div>
     </section>}
+    </section>
+    <section className="panel">
+      <div className="panel-head"><div><h2>{matched ? "Du er i en samtale" : searching ? "Søker etter en person" : "Klar for å møte noen?"}</h2><p>{matched ? "Trykk Neste for å møte noen andre." : "Tilfeldig matching med andre påloggede brukere."}</p></div><span className="lock">18+</span></div>
+      <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c4c8d8",marginBottom:15,lineHeight:1.5}}>
+        <input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
+        Jeg bekrefter at jeg er 18 år eller eldre.
+      </label>
+      {!matched && !searching && <button className="primary" onClick={start}>Start videochat</button>}
+      {searching && <button className="primary" onClick={stop}>Stopp søk</button>}
+      {matched && <div className="controls">
+        <button className={micOn ? "control" : "control off"} onClick={toggleMic}>{micOn ? "Mikrofon på" : "Mikrofon av"}</button>
+        <button className={cameraOn ? "control" : "control off"} onClick={toggleCamera}>{cameraOn ? "Kamera på" : "Kamera av"}</button>
+        <button className="control" onClick={next}>Neste person</button>
+        <button className="control end" onClick={stop}>Avslutt</button>
+        <button className="control end" onClick={() => setReportOpen(v => !v)}>Rapporter</button>
+      </div>}
+      {reportOpen && <div className="controls">
+        <button className="control end" onClick={() => report("Upassende oppførsel")}>Upassende oppførsel</button>
+        <button className="control end" onClick={() => report("Trakassering")}>Trakassering</button>
+        <button className="control end" onClick={() => report("Annet")}>Annet</button>
+      </div>}
+      <div className="status"><span className="status-dot" />{status}</div>
+    </section>
+
     <footer>
       <div><b>Venn</b> · Tilfeldig videochat</div>
       <p>18+ bekreftes med egen erklæring, ikke ID-kontroll. Rapporter blir bare skrevet til serverloggen og ikke vurdert automatisk av moderator. Ikke del personlig informasjon.</p>
