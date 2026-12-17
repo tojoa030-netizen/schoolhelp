@@ -79,11 +79,11 @@ function App() {
       if (game === "stein") setTheirMove(action.move || "");
       if (game === "tre") {
         if (Array.isArray(action.board) && action.board.length === 9) setBoard(action.board);
-        if (action.turn) setTurn(action.turn);
+        if (action.turn) setTurn(Array.isArray(action.board) && action.board.every(v => !v) ? (action.myMark === "X" ? "O" : "X") : action.turn);
         if (action.myMark) setMyMark(action.myMark === "X" ? "O" : "X");
         if (action.notice) setGameNotice(action.notice);
       }
-      if (game === "to-sannheter") setTheirStatements(action);
+      if (game === "to-sannheter") setTheirStatements(prev => ({ ...(prev || {}), ...action }));
     };
     socket.on("waiting", onWaiting);
     socket.on("matched", onMatched);
