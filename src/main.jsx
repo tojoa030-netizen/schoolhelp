@@ -27,6 +27,7 @@ function App() {
   const [truthText, setTruthText] = useState("");
   const [lieText, setLieText] = useState("");
   const [thirdText, setThirdText] = useState("");
+  const [lieIndex, setLieIndex] = useState("2");
   const [guess, setGuess] = useState("");
   const [theirStatements, setTheirStatements] = useState(null);
   const [board, setBoard] = useState(Array(9).fill(""));
@@ -106,7 +107,7 @@ function App() {
   useEffect(() => () => { stopLocal(); closePeer(); }, []);
 
   function resetGames() {
-    setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setThirdText(""); setGuess("");
+    setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setThirdText(""); setLieIndex("2"); setGuess("");
     setTheirStatements(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
     setGameNotice("Velg et spill og spill sammen.");
   }
@@ -190,7 +191,7 @@ function App() {
   function submitStatements() {
     if (!truthText.trim() || !lieText.trim() || !thirdText.trim()) return;
     const statements = [truthText.trim(), lieText.trim(), thirdText.trim()];
-    sendGame("to-sannheter", { statements });
+    sendGame("to-sannheter", { statements, lieIndex: Number(lieIndex) });
     setGameNotice("Påstandene er sendt. Be den andre gjette hvilken som er løgn.");
   }
   function submitGuess(index) {
@@ -287,9 +288,12 @@ function App() {
           <input className="game-input" value={truthText} onChange={e => setTruthText(e.target.value)} placeholder="Påstand 1" maxLength={160} />
           <input className="game-input" value={lieText} onChange={e => setLieText(e.target.value)} placeholder="Påstand 2" maxLength={160} />
           <input className="game-input" value={thirdText} onChange={e => setThirdText(e.target.value)} placeholder="Påstand 3" maxLength={160} />
+          <label className="lie-select-label">Hvilken påstand er løgn?
+            <select className="game-input" value={lieIndex} onChange={e => setLieIndex(e.target.value)}><option value="0">Påstand 1</option><option value="1">Påstand 2</option><option value="2">Påstand 3</option></select>
+          </label>
           <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
           {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}</button>)}</div>}
-          {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}.</p>}
+          {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}. {Number(theirStatements.guess) === Number(lieIndex) ? "Riktig gjettet!" : "Ikke helt – prøv igjen!"}</p>}
           {guess !== "" && <p>Du gjettet påstand {Number(guess) + 1}.</p>}
         </div>}
         {activeGame === "tre" && <div className="game-content">
