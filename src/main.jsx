@@ -236,16 +236,17 @@ function App() {
         <span className="video-label">DEG</span>
       </div>
     </section>
-    {matched && <section className="social-grid">
+    <section className="social-grid">
       <div className="social-card chat-card">
         <h2>Chat</h2>
         <div className="chat-log">
-          {chatMessages.length === 0 && <p className="muted">Skriv en melding for å starte chatten.</p>}
+          {!matched && <p className="muted">Koble til en person for å chatte.</p>}
+          {matched && chatMessages.length === 0 && <p className="muted">Skriv en melding for å starte chatten.</p>}
           {chatMessages.map((m, i) => <div className={m.own ? "chat-bubble own" : "chat-bubble"} key={i}><span>{m.own ? "Deg" : "Den andre"}</span>{m.message}</div>)}
         </div>
         <form className="chat-form" onSubmit={sendChat}>
-          <input value={chatInput} onChange={e => setChatInput(e.target.value)} maxLength={500} placeholder="Skriv en melding …" />
-          <button className="secondary" type="submit">Send</button>
+          <input value={chatInput} onChange={e => setChatInput(e.target.value)} maxLength={500} placeholder={matched ? "Skriv en melding …" : "Vent på tilkobling …"} disabled={!matched} />
+          <button className="secondary" type="submit" disabled={!matched}>Send</button>
         </form>
       </div>
       <div className="social-card games-card">
@@ -280,7 +281,7 @@ function App() {
           <button className="control" onClick={resetTicTacToe}>Start på nytt</button>
         </div>}
       </div>
-    </section>}
+    </section>
     </section>
     <section className="panel">
       <div className="panel-head"><div><h2>{matched ? "Du er i en samtale" : searching ? "Søker etter en person" : "Klar for å møte noen?"}</h2><p>{matched ? "Trykk Neste for å møte noen andre." : "Tilfeldig matching med andre påloggede brukere."}</p></div><span className="lock">18+</span></div>
