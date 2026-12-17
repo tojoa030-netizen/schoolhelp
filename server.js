@@ -41,6 +41,10 @@ function findMatch(socket) {
   waiting.push(socket.id);
   socket.emit("waiting");
 }
+function sendToPartner(socket, event, payload) {
+  const peerId = partners.get(socket.id);
+  if (peerId) io.to(peerId).emit(event, { ...payload, from: socket.id });
+}
 
 io.on("connection", socket => {
   socket.on("find-partner", () => findMatch(socket));
@@ -53,6 +57,17 @@ io.on("connection", socket => {
   socket.on("signal", payload => {
     const peerId = partners.get(socket.id);
     if (peerId) io.to(peerId).emit("signal", payload);
+  });
+  socket.on("chat-message", payload => {
+    const message = String(payload?.message || "").trim().slice(0, 500);
+    if (message) sendToPartner(socket, "chat-message", { message, at: Date.now() });
+  });
+  socket.on("game-action", payload => {
+    if (!payload || typeof payload !== "object") return;
+    sendToPartner(socket, "game-action", {
+      game: String(payload.game || "").slice(0, 30),
+      action: payload.action && typeof payload.action === "object" ? payload.action : {}
+    });
   });
   socket.on("report-peer", ({ reason } = {}) => {
     const peerId = partners.get(socket.id);
