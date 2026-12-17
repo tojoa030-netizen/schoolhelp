@@ -30,6 +30,7 @@ function App() {
   const [lieIndex, setLieIndex] = useState("2");
   const [guess, setGuess] = useState("");
   const [theirStatements, setTheirStatements] = useState(null);
+  const [revealedStatementIndex, setRevealedStatementIndex] = useState(null);
   const [board, setBoard] = useState(Array(9).fill(""));
   const [myMark, setMyMark] = useState("X");
   const [turn, setTurn] = useState("X");
@@ -85,7 +86,10 @@ function App() {
         if (action.myMark) setMyMark(action.myMark === "X" ? "O" : "X");
         if (action.notice) setGameNotice(action.notice);
       }
-      if (game === "to-sannheter") setTheirStatements(prev => ({ ...(prev || {}), ...action }));
+      if (game === "to-sannheter") {
+        if (action.statements) { setTheirStatements(action); setRevealedStatementIndex(null); setGuess(""); }
+        else setTheirStatements(prev => ({ ...(prev || {}), ...action }));
+      }
     };
     socket.on("waiting", onWaiting);
     socket.on("matched", onMatched);
@@ -108,7 +112,7 @@ function App() {
 
   function resetGames() {
     setMyMove(""); setTheirMove(""); setTruthText(""); setLieText(""); setThirdText(""); setLieIndex("2"); setGuess("");
-    setTheirStatements(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
+    setTheirStatements(null); setRevealedStatementIndex(null); setBoard(Array(9).fill("")); setMyMark("X"); setTurn("X");
     setGameNotice("Velg et spill og spill sammen.");
   }
   async function getMedia() {
@@ -196,6 +200,7 @@ function App() {
   }
   function submitGuess(index) {
     setGuess(String(index));
+    setRevealedStatementIndex(index);
     sendGame("to-sannheter", { guess: index });
   }
   function playCell(index) {
@@ -222,6 +227,28 @@ function App() {
       <div className="eyebrow">TILFELDIG VIDEOCHAT · 18+</div>
       <h1>Møt nye mennesker.</h1>
       <p>Du kobles automatisk til en annen person som er pålogget.</p>
+    </section>
+    <section className="panel">
+      <div className="panel-head"><div><h2>{matched ? "Du er i en samtale" : searching ? "Søker etter en person" : "Klar for å møte noen?"}</h2><p>{matched ? "Trykk Neste for å møte noen andre." : "Tilfeldig matching med andre påloggede brukere."}</p></div><span className="lock">18+</span></div>
+      <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c4c8d8",marginBottom:15,lineHeight:1.5}}>
+        <input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
+        Jeg bekrefter at jeg er 18 år eller eldre.
+      </label>
+      {!matched && !searching && <button className="primary" onClick={start}>Start videochat</button>}
+      {searching && <button className="primary" onClick={stop}>Stopp søk</button>}
+      {matched && <div className="controls">
+        <button className={micOn ? "control" : "control off"} onClick={toggleMic}>{micOn ? "Mikrofon på" : "Mikrofon av"}</button>
+        <button className={cameraOn ? "control" : "control off"} onClick={toggleCamera}>{cameraOn ? "Kamera på" : "Kamera av"}</button>
+        <button className="control next-button" onClick={next}>Neste person</button>
+        <button className="control end" onClick={stop}>Avslutt</button>
+        <button className="control end" onClick={() => setReportOpen(v => !v)}>Rapporter</button>
+      </div>}
+      {reportOpen && <div className="controls">
+        <button className="control end" onClick={() => report("Upassende oppførsel")}>Upassende oppførsel</button>
+        <button className="control end" onClick={() => report("Trakassering")}>Trakassering</button>
+        <button className="control end" onClick={() => report("Annet")}>Annet</button>
+      </div>}
+      <div className="status"><span className="status-dot" />{status}</div>
     </section>
     <section className="video-social-layout">
     <section className="videos">
@@ -259,7 +286,7 @@ function App() {
         {activeGame === "stein" && <div className="game-content">
           <p>Velg stein, saks eller papir samtidig.</p>
           <div className="move-buttons">{choices.map(c => <button className="control" key={c} onClick={() => playMove(c)}>{c}</button>)}</div>
-          <p className="game-result">Ditt valg: {myMove || "–"} · Den andre: {theirMove || "–"}</p>
+          <p className="game-result">Ditt valg: {myMove || "–"} · {theirMove ? "Den andre har valgt." : "Venter på den andre …"}</p>
           {myMove && theirMove && <b>{winner(myMove, theirMove)}</b>}
         </div>}
         {activeGame === "to-sannheter" && <div className="game-content">
@@ -271,9 +298,9 @@ function App() {
             <select className="game-input" value={lieIndex} onChange={e => setLieIndex(e.target.value)}><option value="0">Påstand 1</option><option value="1">Påstand 2</option><option value="2">Påstand 3</option></select>
           </label>
           <button className="primary game-submit" onClick={submitStatements}>Send påstandene</button>
-          {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control" key={i} onClick={() => submitGuess(i)}>{i + 1}. {s}</button>)}</div>}
+          {theirStatements?.statements && <div className="statement-list"><b>Den andres påstander</b>{theirStatements.statements.map((s, i) => <button className="control statement-choice" key={i} onClick={() => submitGuess(i)} disabled={revealedStatementIndex !== null}>{i + 1}. {s}{revealedStatementIndex === i ? (Number(theirStatements.lieIndex) === i ? " — Dette er løgnen!" : " — Dette er sant!") : ""}</button>)}</div>}
           {theirStatements?.guess !== undefined && <p>Den andre gjettet påstand {Number(theirStatements.guess) + 1}. {Number(theirStatements.guess) === Number(lieIndex) ? "Riktig gjettet!" : "Ikke helt – prøv igjen!"}</p>}
-          {guess !== "" && <p>Du gjettet påstand {Number(guess) + 1}.</p>}
+          {revealedStatementIndex !== null && <p className="answer-feedback">{Number(theirStatements.lieIndex) === revealedStatementIndex ? "Riktig! Du fant løgnen." : "Ikke helt – dette var en sann påstand."}</p>}
         </div>}
         {activeGame === "tre" && <div className="game-content">
           <p>{gameNotice} Du er {myMark}.</p>
@@ -283,28 +310,7 @@ function App() {
       </div>
     </section>
     </section>
-    <section className="panel">
-      <div className="panel-head"><div><h2>{matched ? "Du er i en samtale" : searching ? "Søker etter en person" : "Klar for å møte noen?"}</h2><p>{matched ? "Trykk Neste for å møte noen andre." : "Tilfeldig matching med andre påloggede brukere."}</p></div><span className="lock">18+</span></div>
-      <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:12,color:"#c4c8d8",marginBottom:15,lineHeight:1.5}}>
-        <input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} />
-        Jeg bekrefter at jeg er 18 år eller eldre.
-      </label>
-      {!matched && !searching && <button className="primary" onClick={start}>Start videochat</button>}
-      {searching && <button className="primary" onClick={stop}>Stopp søk</button>}
-      {matched && <div className="controls">
-        <button className={micOn ? "control" : "control off"} onClick={toggleMic}>{micOn ? "Mikrofon på" : "Mikrofon av"}</button>
-        <button className={cameraOn ? "control" : "control off"} onClick={toggleCamera}>{cameraOn ? "Kamera på" : "Kamera av"}</button>
-        <button className="control" onClick={next}>Neste person</button>
-        <button className="control end" onClick={stop}>Avslutt</button>
-        <button className="control end" onClick={() => setReportOpen(v => !v)}>Rapporter</button>
-      </div>}
-      {reportOpen && <div className="controls">
-        <button className="control end" onClick={() => report("Upassende oppførsel")}>Upassende oppførsel</button>
-        <button className="control end" onClick={() => report("Trakassering")}>Trakassering</button>
-        <button className="control end" onClick={() => report("Annet")}>Annet</button>
-      </div>}
-      <div className="status"><span className="status-dot" />{status}</div>
-    </section>
+
 
     <footer>
       <div><b>Venn</b> · Tilfeldig videochat</div>
